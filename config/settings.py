@@ -134,12 +134,12 @@ AUTH_USER_MODEL = 'usuarios.Usuario'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Seguridad en producción
+SECURE_SSL_REDIRECT = not DEBUG
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0"))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
 SILENCED_SYSTEM_CHECKS = [
-    "security.W008",  # La redirección HTTP→HTTPS la hace el panel (Force HTTPS Redirect)
     "security.W021",  # No inscribimos el dominio en la lista de precarga HSTS
 ]
