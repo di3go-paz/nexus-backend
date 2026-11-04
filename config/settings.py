@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'usuarios',
+    'clientes',
 ]
 
 MIDDLEWARE = [
@@ -142,4 +143,9 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
 SILENCED_SYSTEM_CHECKS = [
     "security.W021",  # No inscribimos el dominio en la lista de precarga HSTS
+]
+
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "usuarios.backends.PermisosPorEmpresaBackend",
 ]
