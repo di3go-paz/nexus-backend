@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'usuarios',
     'clientes',
+    'credenciales',
 ]
 
 MIDDLEWARE = [
@@ -149,3 +150,5 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
     "usuarios.backends.PermisosPorEmpresaBackend",
 ]
+
+CREDENCIALES_LLAVES = os.environ.get("CREDENCIALES_LLAVES", "")

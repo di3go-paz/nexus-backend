@@ -9,6 +9,7 @@ ROLES = {
         "clientes.view_empresa", "clientes.add_empresa", "clientes.change_empresa",
         "clientes.view_cliente", "clientes.add_cliente", "clientes.change_cliente",
         "clientes.view_empresacliente", "clientes.add_empresacliente", "clientes.change_empresacliente",
+        "credenciales.view_credencial", "credenciales.view_accesocredencial",
     ],
     "Jefatura comercial": [
         "clientes.view_cliente", "clientes.add_cliente", "clientes.change_cliente",
@@ -21,8 +22,11 @@ ROLES = {
     "Analista contable": [
         "clientes.view_cliente", "clientes.change_cliente",
         "clientes.view_empresacliente",
+        "credenciales.view_credencial", "credenciales.change_credencial",
+        "credenciales.revelar_credencial",
     ],
 }
+
 
 class Command(BaseCommand):
     help = "Crea o actualiza los roles iniciales y sus permisos. Se puede ejecutar varias veces."
