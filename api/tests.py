@@ -1,0 +1,159 @@
+from django.contrib.auth.models import Group
+from django.core.cache import cache
+from django.core.management import call_command
+from rest_framework.test import APITestCase
+
+from clientes.models import Cliente, Empresa, EmpresaCliente
+from usuarios.models import Usuario
+from usuarios.servicios import otorgar_rol
+
+
+class BaseAPITest(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("sembrar_roles", verbosity=0)
+        cls.empresa_a = Empresa.objects.create(rut="76.086.428-5", razon_social="Empresa A")
+        cls.empresa_b = Empresa.objects.create(rut="77875917-9", razon_social="Empresa B")
+        cls.raiz = Usuario.objects.create_superuser("raiz", "raiz@ejemplo.cl", "clave-raiz-123")
+        cls.ejecutivo = Usuario.objects.create_user("ana", password="clave-ana-123", first_name="Ana")
+        cls.analista = Usuario.objects.create_user("beto", password="clave-beto-123")
+        otorgar_rol(admin=cls.raiz, usuario=cls.ejecutivo,
+                    rol=Group.objects.get(name="Ejecutivo comercial"), empresa=cls.empresa_a)
+        otorgar_rol(admin=cls.raiz, usuario=cls.analista,
+                    rol=Group.objects.get(name="Analista contable"), empresa=cls.empresa_a)
+
+        cls.juan = Cliente.objects.create(rut="12.345.678-5", tipo_persona="natural", nombre="Juan Pérez")
+        EmpresaCliente.objects.create(empresa=cls.empresa_a, cliente=cls.juan)
+        cls.maria = Cliente.objects.create(rut="11111111-1", tipo_persona="natural", nombre="María Soto")
+        EmpresaCliente.objects.create(empresa=cls.empresa_b, cliente=cls.maria)
+
+    def setUp(self):
+        cache.clear()  # el límite de intentos de login se guarda en caché
+
+    def login(self, usuario, clave):
+        respuesta = self.client.post("/api/auth/token/", {"username": usuario, "password": clave})
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {respuesta.data['access']}")
+        return respuesta.data
+
+    def url_clientes(self, empresa, cliente=None):
+        base = f"/api/empresas/{empresa.pk}/clientes/"
+        return f"{base}{cliente.pk}/" if cliente else base
+
+
+class AutenticacionTests(BaseAPITest):
+    def test_sin_token_no_hay_acceso(self):
+        self.assertEqual(self.client.get("/api/yo/").status_code, 401)
+
+    def test_clave_incorrecta(self):
+        r = self.client.post("/api/auth/token/", {"username": "ana", "password": "mala"})
+        self.assertEqual(r.status_code, 401)
+
+    def test_yo_muestra_solo_las_empresas_del_usuario(self):
+        self.login("ana", "clave-ana-123")
+        datos = self.client.get("/api/yo/").data
+        self.assertEqual(datos["usuario"], "ana")
+        self.assertEqual([e["id"] for e in datos["empresas"]], [self.empresa_a.pk])
+        self.assertIn("clientes.add_cliente", datos["empresas"][0]["permisos"])
+
+    def test_usuario_desactivado_pierde_el_acceso_con_su_token(self):
+        self.login("ana", "clave-ana-123")
+        self.ejecutivo.is_active = False
+        self.ejecutivo.save()
+        self.assertEqual(self.client.get("/api/yo/").status_code, 401)
+        self.ejecutivo.is_active = True
+        self.ejecutivo.save()
+
+    def test_logout_invalida_el_token_de_renovacion(self):
+        tokens = self.login("ana", "clave-ana-123")
+        self.assertEqual(self.client.post("/api/auth/logout/", {"refresh": tokens["refresh"]}).status_code, 200)
+        r = self.client.post("/api/auth/token/refresh/", {"refresh": tokens["refresh"]})
+        self.assertEqual(r.status_code, 401)
+
+    def test_limite_de_intentos_de_login(self):
+        for _ in range(10):
+            self.client.post("/api/auth/token/", {"username": "ana", "password": "mala"})
+        r = self.client.post("/api/auth/token/", {"username": "ana", "password": "clave-ana-123"})
+        self.assertEqual(r.status_code, 429)
+
+
+class ClientesAPITests(BaseAPITest):
+    def test_lista_solo_los_clientes_de_la_empresa(self):
+        self.login("ana", "clave-ana-123")
+        r = self.client.get(self.url_clientes(self.empresa_a))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([c["nombre"] for c in r.data["results"]], ["Juan Pérez"])
+
+    def test_sin_rol_en_la_empresa_no_ve_sus_clientes(self):
+        self.login("ana", "clave-ana-123")
+        self.assertEqual(self.client.get(self.url_clientes(self.empresa_b)).status_code, 403)
+
+    def test_busqueda_por_rut_con_puntos(self):
+        self.login("ana", "clave-ana-123")
+        r = self.client.get(self.url_clientes(self.empresa_a), {"q": "12.345"})
+        self.assertEqual(len(r.data["results"]), 1)
+
+    def test_crear_cliente_nuevo(self):
+        self.login("ana", "clave-ana-123")
+        r = self.client.post(self.url_clientes(self.empresa_a), {
+            "rut": "10.000.013-k", "tipo_persona": "juridica", "nombre": "Comercial Norte SpA",
+        })
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["rut"], "10000013-K")
+        self.assertEqual(r.data["estado"], "prospecto")
+        self.assertEqual(r.data["ejecutivo"], "Ana (ana)")
+
+    def test_crear_con_rut_de_otra_empresa_reutiliza_el_cliente(self):
+        self.login("ana", "clave-ana-123")
+        r = self.client.post(self.url_clientes(self.empresa_a), {
+            "rut": "11.111.111-1", "tipo_persona": "natural", "nombre": "Otro nombre",
+        })
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["cliente_id"], self.maria.pk)
+        self.assertEqual(r.data["nombre"], "María Soto")  # no se sobrescriben sus datos
+        self.assertEqual(Cliente.objects.filter(rut="11111111-1").count(), 1)
+
+    def test_no_se_duplica_en_la_misma_empresa(self):
+        self.login("ana", "clave-ana-123")
+        r = self.client.post(self.url_clientes(self.empresa_a), {
+            "rut": "12345678-5", "tipo_persona": "natural", "nombre": "Juan",
+        })
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("rut", r.data)
+
+    def test_rut_invalido(self):
+        self.login("ana", "clave-ana-123")
+        r = self.client.post(self.url_clientes(self.empresa_a), {
+            "rut": "12345678-9", "tipo_persona": "natural", "nombre": "X",
+        })
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("dígito verificador", str(r.data["rut"]))
+
+    def test_analista_no_puede_crear(self):
+        self.login("beto", "clave-beto-123")
+        r = self.client.post(self.url_clientes(self.empresa_a), {
+            "rut": "10000004-0", "tipo_persona": "natural", "nombre": "X",
+        })
+        self.assertEqual(r.status_code, 403)
+
+    def test_editar_datos_del_cliente(self):
+        self.login("ana", "clave-ana-123")
+        r = self.client.patch(self.url_clientes(self.empresa_a, self.juan), {"telefono": "+56 9 1234 5678"})
+        self.assertEqual(r.status_code, 200, r.data)
+        self.juan.refresh_from_db()
+        self.assertEqual(self.juan.telefono, "+56 9 1234 5678")
+
+    def test_el_rut_no_se_puede_cambiar(self):
+        self.login("ana", "clave-ana-123")
+        r = self.client.patch(self.url_clientes(self.empresa_a, self.juan), {"rut": "11111111-1"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_cambiar_estado_requiere_permiso(self):
+        self.login("ana", "clave-ana-123")  # el ejecutivo no tiene change_empresacliente
+        r = self.client.patch(self.url_clientes(self.empresa_a, self.juan), {"estado": "activo"})
+        self.assertEqual(r.status_code, 403)
+
+    def test_no_se_accede_a_un_cliente_de_otra_empresa_por_su_id(self):
+        self.login("raiz", "clave-raiz-123")
+        r = self.client.get(self.url_clientes(self.empresa_a, self.maria))
+        self.assertEqual(r.status_code, 404)
