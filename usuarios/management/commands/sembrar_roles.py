@@ -10,20 +10,25 @@ ROLES = {
         "clientes.view_cliente", "clientes.add_cliente", "clientes.change_cliente",
         "clientes.view_empresacliente", "clientes.add_empresacliente", "clientes.change_empresacliente",
         "credenciales.view_credencial", "credenciales.view_accesocredencial",
+        "propuestas.view_propuesta", "propuestas.ver_todas_propuestas",
+        "propuestas.view_servicio", "propuestas.add_servicio", "propuestas.change_servicio",
     ],
     "Jefatura comercial": [
         "clientes.view_cliente", "clientes.add_cliente", "clientes.change_cliente",
         "clientes.view_empresacliente", "clientes.add_empresacliente", "clientes.change_empresacliente",
+        "propuestas.add_propuesta", "propuestas.view_propuesta", "propuestas.ver_todas_propuestas",
     ],
     "Ejecutivo comercial": [
         "clientes.view_cliente", "clientes.add_cliente", "clientes.change_cliente",
         "clientes.view_empresacliente", "clientes.add_empresacliente",
+        "propuestas.add_propuesta", "propuestas.view_propuesta",
     ],
     "Analista contable": [
         "clientes.view_cliente", "clientes.change_cliente",
         "clientes.view_empresacliente",
         "credenciales.view_credencial", "credenciales.change_credencial",
         "credenciales.revelar_credencial",
+        "propuestas.view_propuesta", "propuestas.ver_todas_propuestas",
     ],
 }
 

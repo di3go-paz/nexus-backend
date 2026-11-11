@@ -1,0 +1,233 @@
+[
+  {
+    "codigo": 10,
+    "nombre": "Contabilidad mensual: ventas hasta $15 millones",
+    "categoria": "CONTABILIDAD, REMUNERACIONES Y FACTURACIÓN",
+    "precio_neto": 80000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 11,
+    "nombre": "Contabilidad mensual: ventas sobre $15 y hasta $20 millones",
+    "categoria": "CONTABILIDAD, REMUNERACIONES Y FACTURACIÓN",
+    "precio_neto": 100000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 12,
+    "nombre": "Contabilidad mensual: ventas superiores a $20 millones",
+    "categoria": "CONTABILIDAD, REMUNERACIONES Y FACTURACIÓN",
+    "precio_neto": 180000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 13,
+    "nombre": "Contabilidad mensual con cobro diferenciado",
+    "categoria": "CONTABILIDAD, REMUNERACIONES Y FACTURACIÓN",
+    "precio_neto": 30000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 14,
+    "nombre": "Servicio de remuneraciones",
+    "categoria": "CONTABILIDAD, REMUNERACIONES Y FACTURACIÓN",
+    "precio_neto": 10000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 15,
+    "nombre": "Emisión de facturas: más de 10 facturas",
+    "categoria": "CONTABILIDAD, REMUNERACIONES Y FACTURACIÓN",
+    "precio_neto": 40000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 16,
+    "nombre": "Declaración anual de renta: DJ y Formulario 22",
+    "categoria": "CONTABILIDAD, REMUNERACIONES Y FACTURACIÓN",
+    "precio_neto": null,
+    "precio_texto": "5 mensualidades + $120.000 P.S."
+  },
+  {
+    "codigo": 20,
+    "nombre": "Constitución de sociedad + libro de accionistas",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 235000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 21,
+    "nombre": "Inicio de actividades",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 60000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 22,
+    "nombre": "Gestión de autorización sanitaria (ISP)",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 60000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 23,
+    "nombre": "Gestión de patente municipal",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 100000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 24,
+    "nombre": "Gestión de trámite ante Bomberos",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 40000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 25,
+    "nombre": "Término de giro",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 150000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 26,
+    "nombre": "PAQUETE: constitución de sociedad + inicio de actividades",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 275000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 27,
+    "nombre": "PAQUETE: constitución + inicio de actividades + patente municipal",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 365000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 28,
+    "nombre": "PAQUETE: inicio de actividades + patente municipal",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 150000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 29,
+    "nombre": "PAQUETE: inicio de actividades + patente municipal + autorización sanitaria",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 190000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 30,
+    "nombre": "Regularizaciones ante el SII",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": null,
+    "precio_texto": "revision"
+  },
+  {
+    "codigo": 31,
+    "nombre": "Estudio y redacción de contrato de arriendo, comodato o usufructo",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 100000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 32,
+    "nombre": "Revisión de estatutos y propuesta de mejoras",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 190000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 33,
+    "nombre": "Modificación de sociedad o estatutos",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 200000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 34,
+    "nombre": "PAQUETE: contrato de arriendo + constitución + inicio de actividades",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 365000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 35,
+    "nombre": "PAQUETE: contrato de arriendo + constitución + inicio de actividades + patente municipal",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": 450000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 36,
+    "nombre": "Redacción de contrato de mutuo",
+    "categoria": "TRÁMITES, FORMALIZACIÓN Y CONTRATOS",
+    "precio_neto": null,
+    "precio_texto": "7 UF"
+  },
+  {
+    "codigo": 40,
+    "nombre": "Arriendo de oficina virtual en La Higuera",
+    "categoria": "ARRIENDOS Y SERVICIOS EN LA HIGUERA",
+    "precio_neto": 50000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 41,
+    "nombre": "Arriendo de bodega en La Higuera",
+    "categoria": "ARRIENDOS Y SERVICIOS EN LA HIGUERA",
+    "precio_neto": 500000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 42,
+    "nombre": "Arriendo de oficina física en La Higuera",
+    "categoria": "ARRIENDOS Y SERVICIOS EN LA HIGUERA",
+    "precio_neto": 800000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 43,
+    "nombre": "Gestión de trámites en La Higuera",
+    "categoria": "ARRIENDOS Y SERVICIOS EN LA HIGUERA",
+    "precio_neto": 150000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 50,
+    "nombre": "Gestión de registro de marca ante INAPI",
+    "categoria": "OTROS SERVICIOS Y ASESORÍAS",
+    "precio_neto": 550000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 51,
+    "nombre": "Gestión de inscripción o renovación de dominio NIC Chile",
+    "categoria": "OTROS SERVICIOS Y ASESORÍAS",
+    "precio_neto": 20000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 52,
+    "nombre": "Evaluación de situación tributaria",
+    "categoria": "OTROS SERVICIOS Y ASESORÍAS",
+    "precio_neto": 100000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 53,
+    "nombre": "Due diligence",
+    "categoria": "OTROS SERVICIOS Y ASESORÍAS",
+    "precio_neto": 1900000,
+    "precio_texto": null
+  },
+  {
+    "codigo": 54,
+    "nombre": "Programa de integridad, ética y cumplimiento",
+    "categoria": "OTROS SERVICIOS Y ASESORÍAS",
+    "precio_neto": 1400000,
+    "precio_texto": null
+  }
+]

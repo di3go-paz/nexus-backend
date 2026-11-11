@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "api",
+    "propuestas"
 ]
 
 MIDDLEWARE = [
@@ -175,3 +176,5 @@ SIMPLE_JWT = {
     "BLACKLIST_AFTER_ROTATION": True,
     "UPDATE_LAST_LOGIN": True,
 }
+
+PROPUESTAS_NUMERO_INICIAL = int(os.environ.get("PROPUESTAS_NUMERO_INICIAL", "1"))

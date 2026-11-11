@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework_simplejwt.views import TokenBlacklistView, TokenRefreshView
 
 from clientes import api as clientes_api
+from propuestas import api as propuestas_api
 
 from . import views
 
@@ -16,4 +17,6 @@ urlpatterns = [
         clientes_api.ClienteDetalle.as_view(),
         name="cliente",
     ),
+    path("servicios/", propuestas_api.ServiciosLista.as_view(), name="servicios"),
+    path("empresas/<int:empresa_id>/propuestas/", propuestas_api.PropuestasLista.as_view(), name="propuestas"),
 ]

@@ -86,7 +86,7 @@ class RolesPorEmpresaTests(TestCase):
     def test_sembrar_roles_es_idempotente(self):
         call_command("sembrar_roles", verbosity=0)
         self.assertEqual(Group.objects.count(), 4)
-        self.assertEqual(Group.objects.get(name="Analista contable").permissions.count(), 6)
+        self.assertEqual(Group.objects.get(name="Analista contable").permissions.count(), 8)
 
 
 class AdminAsignacionTests(TestCase):
