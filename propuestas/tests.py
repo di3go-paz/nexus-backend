@@ -44,8 +44,9 @@ def datos_propuesta(**cambios):
     return datos
 
 
-@override_settings(CREDENCIALES_LLAVES=LLAVE, PROPUESTAS_NUMERO_INICIAL=268)
-class PropuestasTests(APITestCase):
+class BasePropuestas(APITestCase):
+    """Datos y utilidades comunes a las pruebas de propuestas."""
+
     @classmethod
     def setUpTestData(cls):
         call_command("sembrar_roles", verbosity=0)
@@ -73,6 +74,10 @@ class PropuestasTests(APITestCase):
     def crear(self, **cambios):
         return self.client.post(f"/api/empresas/{self.mcli.pk}/propuestas/", datos_propuesta(**cambios), format="json")
 
+
+
+@override_settings(CREDENCIALES_LLAVES=LLAVE, PROPUESTAS_NUMERO_INICIAL=268)
+class PropuestasTests(BasePropuestas):
     def test_tarifario_solo_muestra_servicios_activos(self):
         self.entrar("ana", "clave-ana-123")
         codigos = [s["codigo"] for s in self.client.get("/api/servicios/").data]
@@ -169,3 +174,80 @@ class ImportarTarifarioTests(APITestCase):
         self.assertEqual(Servicio.objects.count(), 2)
         self.assertTrue(Servicio.objects.get(codigo=10).es_plan_mensual)
         self.assertEqual(Servicio.objects.get(codigo=40).precio_texto, "UF 3")
+
+
+import base64
+import shutil
+from unittest import mock
+
+from django.core import mail
+
+from .models import EnvioPropuesta
+
+PDF_PRUEBA = base64.b64encode(b"%PDF-1.4\n%prueba\n").decode()
+MEDIA_PRUEBA = tempfile.mkdtemp()
+
+
+@override_settings(CREDENCIALES_LLAVES=LLAVE, PROPUESTAS_NUMERO_INICIAL=9001, MEDIA_ROOT=MEDIA_PRUEBA)
+class EnvioPorCorreoTests(BasePropuestas):
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA_PRUEBA, ignore_errors=True)
+
+    def setUp(self):
+        super().setUp()
+        self.ana.email = "ana@mcli.cl"
+        self.ana.first_name = "Ana"
+        self.ana.save()
+
+    def enviar(self, propuesta_id, pdf=PDF_PRUEBA):
+        datos = {"pdf_base64": pdf} if pdf is not None else {}
+        return self.client.post(f"/api/empresas/{self.mcli.pk}/propuestas/{propuesta_id}/enviar/", datos, format="json")
+
+    def test_envia_con_pdf_adjunto_y_copia_al_vendedor(self):
+        self.entrar("ana", "clave-ana-123")
+        propuesta_id = self.crear().data["id"]
+        r = self.enviar(propuesta_id)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["estado"], "enviado")
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(correo.to, ["carolina@ejemplo.cl"])
+        self.assertEqual(correo.cc, ["ana@mcli.cl"])
+        self.assertEqual(correo.reply_to, ["ana@mcli.cl"])
+        self.assertIn("9001-11", correo.subject)
+        self.assertEqual(correo.attachments[0][0], "Propuesta_9001-11.pdf")
+        self.assertTrue(Propuesta.objects.get(pk=propuesta_id).pdf)
+
+    def test_reenviar_usa_el_pdf_guardado(self):
+        self.entrar("ana", "clave-ana-123")
+        propuesta_id = self.crear().data["id"]
+        self.enviar(propuesta_id)
+        r = self.enviar(propuesta_id, pdf=None)
+        self.assertEqual(r.data["estado"], "enviado")
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(EnvioPropuesta.objects.filter(propuesta_id=propuesta_id).count(), 2)
+
+    def test_archivo_que_no_es_pdf(self):
+        self.entrar("ana", "clave-ana-123")
+        propuesta_id = self.crear().data["id"]
+        r = self.enviar(propuesta_id, pdf=base64.b64encode(b"MZ ejecutable").decode())
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_error_del_servidor_de_correo_queda_registrado(self):
+        self.entrar("ana", "clave-ana-123")
+        propuesta_id = self.crear().data["id"]
+        with mock.patch("django.core.mail.EmailMessage.send", side_effect=OSError("Conexión rechazada")):
+            r = self.enviar(propuesta_id)
+        self.assertEqual(r.data["estado"], "error")
+        envio = EnvioPropuesta.objects.get()
+        self.assertIn("Conexión rechazada", envio.error)
+
+    def test_otro_vendedor_no_puede_enviar_una_propuesta_ajena(self):
+        self.entrar("ana", "clave-ana-123")
+        propuesta_id = self.crear().data["id"]
+        self.entrar("beto", "clave-beto-123")
+        self.assertEqual(self.enviar(propuesta_id).status_code, 404)

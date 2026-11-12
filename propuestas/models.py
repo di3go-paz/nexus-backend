@@ -50,6 +50,7 @@ class Propuesta(models.Model):
     contenido = models.JSONField(help_text="Secciones, líneas, montos y notas tal como salieron en el PDF.")
     neto = models.PositiveIntegerField(help_text="Suma de los montos fijos de todas las líneas.")
     autoriza_uso_credenciales = models.BooleanField(default=False)
+    pdf = models.FileField(upload_to="propuestas/%Y/%m/", blank=True, help_text="PDF tal como se envió al cliente.")
     creada_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -82,3 +83,27 @@ class PropuestaServicio(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["propuesta", "servicio"], name="uniq_servicio_en_propuesta"),
         ]
+
+
+class EnvioPropuesta(models.Model):
+    """Cada intento de enviar una propuesta por correo, exitoso o no."""
+
+    class Estado(models.TextChoices):
+        ENVIADO = "enviado", "Enviado"
+        ERROR = "error", "Error"
+
+    propuesta = models.ForeignKey(Propuesta, on_delete=models.CASCADE, related_name="envios")
+    destinatario = models.EmailField()
+    copia = models.EmailField(blank=True)
+    enviado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    estado = models.CharField(max_length=10, choices=Estado.choices)
+    error = models.CharField(max_length=500, blank=True)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "envío por correo"
+        verbose_name_plural = "envíos por correo"
+        ordering = ["-fecha"]
+
+    def __str__(self):
+        return f"{self.get_estado_display()} a {self.destinatario}"

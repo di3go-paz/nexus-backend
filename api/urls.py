@@ -19,4 +19,9 @@ urlpatterns = [
     ),
     path("servicios/", propuestas_api.ServiciosLista.as_view(), name="servicios"),
     path("empresas/<int:empresa_id>/propuestas/", propuestas_api.PropuestasLista.as_view(), name="propuestas"),
+    path(
+        "empresas/<int:empresa_id>/propuestas/<int:propuesta_id>/enviar/",
+        propuestas_api.EnviarPropuesta.as_view(),
+        name="enviar_propuesta",
+    ),
 ]

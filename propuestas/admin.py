@@ -1,6 +1,7 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 
-from .models import Propuesta, PropuestaServicio, Servicio
+from .correo import enviar_propuesta
+from .models import EnvioPropuesta, Propuesta, PropuestaServicio, Servicio
 
 
 @admin.register(Servicio)
@@ -23,14 +24,38 @@ class PropuestaServicioInline(admin.TabularInline):
         return False
 
 
+class EnvioPropuestaInline(admin.TabularInline):
+    model = EnvioPropuesta
+    extra = 0
+    can_delete = False
+    readonly_fields = ["fecha", "estado", "destinatario", "copia", "enviado_por", "error"]
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Propuesta)
 class PropuestaAdmin(admin.ModelAdmin):
     """Solo lectura: una propuesta enviada al cliente no se modifica."""
 
-    list_display = ["numero_propuesta", "cliente", "contacto_nombre", "vendedor", "neto", "creada_en"]
+    list_display = ["numero_propuesta", "cliente", "contacto_nombre", "vendedor", "neto", "ultimo_envio", "creada_en"]
     list_filter = ["empresa", "vendedor"]
     search_fields = ["numero", "cliente__nombre", "cliente__rut", "contacto_nombre"]
-    inlines = [PropuestaServicioInline]
+    inlines = [PropuestaServicioInline, EnvioPropuestaInline]
+    actions = ["reenviar"]
+
+    @admin.display(description="último envío")
+    def ultimo_envio(self, obj):
+        envio = obj.envios.first()
+        return envio.get_estado_display() if envio else "Sin enviar"
+
+    @admin.action(description="Reenviar por correo al cliente")
+    def reenviar(self, request, queryset):
+        for propuesta in queryset:
+            envio = enviar_propuesta(propuesta, request.user)
+            nivel = messages.SUCCESS if envio.estado == EnvioPropuesta.Estado.ENVIADO else messages.ERROR
+            texto = envio.error or f"enviada a {envio.destinatario}"
+            self.message_user(request, f"{propuesta.numero_propuesta}: {texto}", level=nivel)
 
     def has_add_permission(self, request):
         return False
