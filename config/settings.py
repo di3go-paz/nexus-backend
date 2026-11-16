@@ -45,11 +45,13 @@ INSTALLED_APPS = [
     'credenciales',
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
+    "corsheaders",
     "api",
     "propuestas"
 ]
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
     'django.middleware.security.SecurityMiddleware',
     "whitenoise.middleware.WhiteNoiseMiddleware",
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -193,3 +195,9 @@ EMAIL_BACKEND = (
 )
 
 MEDIA_ROOT = os.environ.get("MEDIA_ROOT", str(BASE_DIR / "archivos_privados"))
+
+CORS_ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if o.strip()
+]
