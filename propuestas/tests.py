@@ -251,3 +251,76 @@ class EnvioPorCorreoTests(BasePropuestas):
         propuesta_id = self.crear().data["id"]
         self.entrar("beto", "clave-beto-123")
         self.assertEqual(self.enviar(propuesta_id).status_code, 404)
+
+
+class TarifarioTests(BasePropuestas):
+    """Mantención del tarifario desde el panel web."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.rafael = Usuario.objects.create_user("rafael", password="clave-rafael-123")
+        # Rol global (empresa=None): el tarifario es uno solo para todas las empresas.
+        otorgar_rol(admin=cls.raiz, usuario=cls.rafael, rol=Group.objects.get(name="Administrador"))
+        cls.admin_local = Usuario.objects.create_user("local", password="clave-local-123")
+        otorgar_rol(admin=cls.raiz, usuario=cls.admin_local, rol=Group.objects.get(name="Administrador"), empresa=cls.mcli)
+
+    def test_lista_incluye_inactivos_y_filtra(self):
+        self.entrar("rafael", "clave-rafael-123")
+        r = self.client.get("/api/tarifario/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([s["codigo"] for s in r.data], [11, 12, 18, 30])
+        self.assertEqual([s["codigo"] for s in self.client.get("/api/tarifario/?q=plan").data], [11, 12])
+        self.assertEqual([s["codigo"] for s in self.client.get("/api/tarifario/?q=18").data], [18])
+        self.assertEqual([s["codigo"] for s in self.client.get("/api/tarifario/?activo=false").data], [30])
+
+    def test_editar_precio(self):
+        self.entrar("rafael", "clave-rafael-123")
+        r = self.client.patch("/api/tarifario/11/", {"precio_neto": 85000}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(Servicio.objects.get(codigo=11).precio_neto, 85000)
+
+    def test_desactivar_lo_saca_de_la_app(self):
+        self.entrar("rafael", "clave-rafael-123")
+        self.client.patch("/api/tarifario/12/", {"activo": False}, format="json")
+        codigos = [s["codigo"] for s in self.client.get("/api/servicios/").data]
+        self.assertNotIn(12, codigos)
+
+    def test_el_codigo_no_se_puede_cambiar(self):
+        self.entrar("rafael", "clave-rafael-123")
+        r = self.client.patch("/api/tarifario/11/", {"codigo": 99}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertTrue(Servicio.objects.filter(codigo=11).exists())
+
+    def test_crear_exige_algun_precio(self):
+        self.entrar("rafael", "clave-rafael-123")
+        r = self.client.post("/api/tarifario/", {"codigo": 40, "nombre": "Asesoría"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        r = self.client.post("/api/tarifario/", {"codigo": 40, "nombre": "Asesoría", "precio_texto": "UF 3"}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+
+    def test_no_se_puede_dejar_sin_precio(self):
+        self.entrar("rafael", "clave-rafael-123")
+        r = self.client.patch("/api/tarifario/11/", {"precio_neto": None}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_no_se_puede_borrar(self):
+        self.entrar("rafael", "clave-rafael-123")
+        # Ningún permiso habilita DELETE: se rechaza antes de llegar a la vista.
+        self.assertEqual(self.client.delete("/api/tarifario/11/").status_code, 403)
+        self.assertTrue(Servicio.objects.filter(codigo=11).exists())
+
+    def test_vendedor_no_tiene_acceso(self):
+        self.entrar("ana", "clave-ana-123")
+        self.assertEqual(self.client.get("/api/tarifario/").status_code, 403)
+        self.assertEqual(self.client.patch("/api/tarifario/11/", {"precio_neto": 1}, format="json").status_code, 403)
+
+    def test_administrador_de_una_sola_empresa_no_edita_el_tarifario(self):
+        self.entrar("local", "clave-local-123")
+        self.assertEqual(self.client.patch("/api/tarifario/11/", {"precio_neto": 1}, format="json").status_code, 403)
+
+    def test_yo_informa_los_permisos_globales(self):
+        self.entrar("rafael", "clave-rafael-123")
+        self.assertIn("propuestas.change_servicio", self.client.get("/api/yo/").data["permisos_globales"])
+        self.entrar("ana", "clave-ana-123")
+        self.assertEqual(self.client.get("/api/yo/").data["permisos_globales"], [])

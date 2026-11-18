@@ -16,3 +16,18 @@ class PermisoEnEmpresa(BasePermission):
         if codigo is None:
             return False
         return request.user.has_perm(codigo, view.get_empresa())
+
+
+class PermisoGlobal(BasePermission):
+    """Como PermisoEnEmpresa, pero para datos que no pertenecen a una empresa (ej. el tarifario).
+
+    Exige el permiso con un rol global (asignado a "todas las empresas") o ser superusuario.
+    """
+
+    message = "No tienes permiso para esta acción."
+
+    def has_permission(self, request, view):
+        codigo = view.permisos_por_metodo.get(request.method)
+        if codigo is None:
+            return False
+        return request.user.has_perm(codigo)

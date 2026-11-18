@@ -18,6 +18,8 @@ urlpatterns = [
         name="cliente",
     ),
     path("servicios/", propuestas_api.ServiciosLista.as_view(), name="servicios"),
+    path("tarifario/", propuestas_api.TarifarioLista.as_view(), name="tarifario"),
+    path("tarifario/<int:codigo>/", propuestas_api.TarifarioDetalle.as_view(), name="tarifario_detalle"),
     path("empresas/<int:empresa_id>/propuestas/", propuestas_api.PropuestasLista.as_view(), name="propuestas"),
     path(
         "empresas/<int:empresa_id>/propuestas/<int:propuesta_id>/enviar/",

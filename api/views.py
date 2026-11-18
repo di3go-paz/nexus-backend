@@ -36,6 +36,8 @@ class Yo(APIView):
             "nombre": usuario.get_full_name(),
             "correo": usuario.email,
             "es_superusuario": usuario.is_superuser,
+            # Permisos de roles globales: para lo que no depende de una empresa, como el tarifario.
+            "permisos_globales": ["*"] if usuario.is_superuser else sorted(usuario.get_all_permissions()),
             "empresas": [
                 {
                     "id": empresa.pk,

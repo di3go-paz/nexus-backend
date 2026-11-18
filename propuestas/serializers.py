@@ -19,6 +19,32 @@ class ServicioSerializer(serializers.ModelSerializer):
         fields = ["codigo", "nombre", "descripcion", "categoria", "precio_neto", "precio_texto", "es_plan_mensual"]
 
 
+class TarifarioSerializer(serializers.ModelSerializer):
+    """Para mantener el tarifario desde el panel. Incluye los inactivos."""
+
+    class Meta:
+        model = Servicio
+        fields = [
+            "codigo", "nombre", "descripcion", "categoria", "precio_neto", "precio_texto",
+            "es_plan_mensual", "activo", "actualizado_en",
+        ]
+        read_only_fields = ["actualizado_en"]
+
+    def validate_codigo(self, valor):
+        # El código forma parte del número de las propuestas ya enviadas (ej. 268-11):
+        # cambiarlo alteraría esos números.
+        if self.instance is not None and valor != self.instance.codigo:
+            raise serializers.ValidationError("El código no se puede cambiar.")
+        return valor
+
+    def validate(self, datos):
+        precio_neto = datos.get("precio_neto", getattr(self.instance, "precio_neto", None))
+        precio_texto = datos.get("precio_texto", getattr(self.instance, "precio_texto", ""))
+        if precio_neto is None and not (precio_texto or "").strip():
+            raise serializers.ValidationError("Indica un precio neto o un precio en texto.")
+        return datos
+
+
 class LineaSerializer(serializers.Serializer):
     texto = serializers.CharField(max_length=300)
     monto = serializers.IntegerField(min_value=0, allow_null=True)

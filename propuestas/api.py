@@ -1,14 +1,17 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from api.permisos import PermisoGlobal
 from clientes.api import EnEmpresaMixin
 
 from .correo import PdfInvalido, enviar_propuesta, guardar_pdf
 from .models import Propuesta, Servicio
-from .serializers import NuevaPropuestaSerializer, PropuestaSerializer, ServicioSerializer
+from .serializers import NuevaPropuestaSerializer, PropuestaSerializer, ServicioSerializer, TarifarioSerializer
 from .servicios import crear_propuesta
 
 
@@ -18,6 +21,49 @@ class ServiciosLista(generics.ListAPIView):
     serializer_class = ServicioSerializer
     pagination_class = None
     queryset = Servicio.objects.filter(activo=True)
+
+
+VER_TARIFARIO = "propuestas.view_servicio"
+EDITAR_TARIFARIO = "propuestas.change_servicio"
+
+
+class TarifarioLista(generics.ListCreateAPIView):
+    """Mantención del tarifario (panel web). GET incluye inactivos; filtros ?q= y ?activo=. POST: servicio nuevo."""
+
+    serializer_class = TarifarioSerializer
+    pagination_class = None
+    permission_classes = [IsAuthenticated, PermisoGlobal]
+    permisos_por_metodo = {
+        "GET": VER_TARIFARIO, "HEAD": VER_TARIFARIO, "OPTIONS": VER_TARIFARIO,
+        "POST": "propuestas.add_servicio",
+    }
+
+    def get_queryset(self):
+        consulta = Servicio.objects.all()
+        texto = self.request.query_params.get("q", "").strip()
+        if texto:
+            filtro = Q(nombre__icontains=texto) | Q(categoria__icontains=texto)
+            if texto.isdigit():
+                filtro |= Q(codigo=int(texto))
+            consulta = consulta.filter(filtro)
+        activo = self.request.query_params.get("activo")
+        if activo in ("true", "false"):
+            consulta = consulta.filter(activo=activo == "true")
+        return consulta
+
+
+class TarifarioDetalle(generics.RetrieveUpdateAPIView):
+    """GET y PATCH de un servicio por código. No se borran: se desactivan (activo=false),
+    porque las propuestas antiguas los referencian."""
+
+    serializer_class = TarifarioSerializer
+    queryset = Servicio.objects.all()
+    lookup_field = "codigo"
+    permission_classes = [IsAuthenticated, PermisoGlobal]
+    permisos_por_metodo = {
+        "GET": VER_TARIFARIO, "HEAD": VER_TARIFARIO, "OPTIONS": VER_TARIFARIO,
+        "PATCH": EDITAR_TARIFARIO, "PUT": EDITAR_TARIFARIO,
+    }
 
 
 class PropuestasLista(EnEmpresaMixin, generics.ListCreateAPIView):
