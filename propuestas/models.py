@@ -43,6 +43,9 @@ class Propuesta(models.Model):
     vendedor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="propuestas")
     numero = models.PositiveIntegerField("número")
     servicio_principal = models.ForeignKey(Servicio, on_delete=models.PROTECT, related_name="+")
+    oportunidad = models.ForeignKey(
+        "comercial.Oportunidad", on_delete=models.PROTECT, null=True, blank=True, related_name="propuestas"
+    )
     contacto_nombre = models.CharField("contacto", max_length=200)
     contacto_rut = models.CharField("RUT del contacto", max_length=12)
     contacto_telefono = models.CharField("teléfono", max_length=20)

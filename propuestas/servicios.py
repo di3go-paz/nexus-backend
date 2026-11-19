@@ -2,7 +2,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Max
-
+from comercial.servicios import registrar_cotizacion
 from clientes.models import Cliente, Empresa, EmpresaCliente
 from credenciales import servicios as credenciales
 from credenciales.models import Credencial
@@ -70,9 +70,10 @@ def crear_propuesta(*, vendedor, empresa, datos):
     }
     neto = sum(l["monto"] or 0 for s in secciones for l in s["lineas"])
     principal = next((c for c in codigos if servicios[c].es_plan_mensual), codigos[0])
-
+    oportunidad = registrar_cotizacion(vendedor=vendedor, empresa=empresa, cliente=cliente)
     propuesta = Propuesta.objects.create(
         empresa=empresa,
+        oportunidad=oportunidad,
         cliente=cliente,
         vendedor=vendedor,
         numero=_siguiente_numero(empresa),

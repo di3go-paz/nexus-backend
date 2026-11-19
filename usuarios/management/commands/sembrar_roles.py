@@ -12,16 +12,22 @@ ROLES = {
         "credenciales.view_credencial", "credenciales.view_accesocredencial",
         "propuestas.view_propuesta", "propuestas.ver_todas_propuestas",
         "propuestas.view_servicio", "propuestas.add_servicio", "propuestas.change_servicio",
+        "comercial.view_oportunidad", "comercial.add_oportunidad", "comercial.change_oportunidad",
+        "comercial.ver_todas_oportunidades", "comercial.view_seguimiento", "comercial.add_seguimiento",
     ],
     "Jefatura comercial": [
         "clientes.view_cliente", "clientes.add_cliente", "clientes.change_cliente",
         "clientes.view_empresacliente", "clientes.add_empresacliente", "clientes.change_empresacliente",
         "propuestas.add_propuesta", "propuestas.view_propuesta", "propuestas.ver_todas_propuestas",
+        "comercial.view_oportunidad", "comercial.add_oportunidad", "comercial.change_oportunidad",
+        "comercial.ver_todas_oportunidades", "comercial.view_seguimiento", "comercial.add_seguimiento",
     ],
     "Ejecutivo comercial": [
         "clientes.view_cliente", "clientes.add_cliente", "clientes.change_cliente",
         "clientes.view_empresacliente", "clientes.add_empresacliente",
         "propuestas.add_propuesta", "propuestas.view_propuesta",
+        "comercial.view_oportunidad", "comercial.add_oportunidad", "comercial.change_oportunidad",
+        "comercial.view_seguimiento", "comercial.add_seguimiento",
     ],
     "Analista contable": [
         "clientes.view_cliente", "clientes.change_cliente",

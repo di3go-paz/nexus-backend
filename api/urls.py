@@ -1,6 +1,6 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenBlacklistView, TokenRefreshView
-
+from comercial import api as comercial_api
 from clientes import api as clientes_api
 from propuestas import api as propuestas_api
 
@@ -27,4 +27,9 @@ urlpatterns = [
         propuestas_api.EnviarPropuesta.as_view(),
         name="enviar_propuesta",
     ),
+    path("empresas/<int:empresa_id>/oportunidades/", comercial_api.OportunidadesLista.as_view(), name="oportunidades"),
+    path("empresas/<int:empresa_id>/oportunidades/<int:oportunidad_id>/", comercial_api.OportunidadDetalle.as_view(), name="oportunidad"),
+    path("empresas/<int:empresa_id>/oportunidades/<int:oportunidad_id>/avanzar/", comercial_api.AvanzarOportunidad.as_view(), name="avanzar_oportunidad"),
+    path("empresas/<int:empresa_id>/oportunidades/<int:oportunidad_id>/seguimientos/", comercial_api.SeguimientosLista.as_view(), name="seguimientos"),
+    path("empresas/<int:empresa_id>/forecast/", comercial_api.Forecast.as_view(), name="forecast"),
 ]
