@@ -1,6 +1,9 @@
+from datetime import datetime
+
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Q
+from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -21,6 +24,14 @@ class ServiciosLista(generics.ListAPIView):
     serializer_class = ServicioSerializer
     pagination_class = None
     queryset = Servicio.objects.filter(activo=True)
+
+
+def propuestas_visibles(usuario, empresa):
+    """Propuestas que el usuario puede ver: las suyas, o todas si tiene ver_todas_propuestas."""
+    consulta = Propuesta.objects.filter(empresa=empresa)
+    if not usuario.has_perm("propuestas.ver_todas_propuestas", empresa):
+        consulta = consulta.filter(vendedor=usuario)
+    return consulta
 
 
 VER_TARIFARIO = "propuestas.view_servicio"
@@ -78,13 +89,9 @@ class PropuestasLista(EnEmpresaMixin, generics.ListCreateAPIView):
     }
 
     def get_queryset(self):
-        empresa = self.get_empresa()
-        consulta = Propuesta.objects.filter(empresa=empresa).select_related(
+        return propuestas_visibles(self.request.user, self.get_empresa()).select_related(
             "cliente", "vendedor", "servicio_principal"
         )
-        if not self.request.user.has_perm("propuestas.ver_todas_propuestas", empresa):
-            consulta = consulta.filter(vendedor=self.request.user)
-        return consulta
 
     def create(self, request, *args, **kwargs):
         entrada = NuevaPropuestaSerializer(data=request.data)
@@ -95,6 +102,30 @@ class PropuestasLista(EnEmpresaMixin, generics.ListCreateAPIView):
             raise ValidationError({"detail": error.messages[0]})
         return Response(PropuestaSerializer(propuesta).data, status=status.HTTP_201_CREATED)
 
+
+class ResumenPropuestas(EnEmpresaMixin, generics.GenericAPIView):
+    """GET: cantidad y neto de propuestas del mes actual y del anterior (página de Inicio del panel)."""
+
+    permisos_por_metodo = {"GET": "propuestas.view_propuesta"}
+
+    def get(self, request, *args, **kwargs):
+        consulta = propuestas_visibles(request.user, self.get_empresa())
+
+        hoy = timezone.localdate()
+        inicio_actual = timezone.make_aware(datetime(hoy.year, hoy.month, 1))
+        if hoy.month == 1:
+            inicio_anterior = timezone.make_aware(datetime(hoy.year - 1, 12, 1))
+        else:
+            inicio_anterior = timezone.make_aware(datetime(hoy.year, hoy.month - 1, 1))
+
+        def totales(propuestas):
+            t = propuestas.aggregate(cantidad=Count("id"), neto=Sum("neto"))
+            return {"cantidad": t["cantidad"], "neto": t["neto"] or 0}  # Sum da None si no hay filas
+
+        return Response({
+            "mes_actual": totales(consulta.filter(creada_en__gte=inicio_actual)),
+            "mes_anterior": totales(consulta.filter(creada_en__gte=inicio_anterior, creada_en__lt=inicio_actual)),
+        })
 
 
 class EnvioEntradaSerializer(serializers.Serializer):
@@ -111,10 +142,7 @@ class EnviarPropuesta(EnEmpresaMixin, generics.GenericAPIView):
     permisos_por_metodo = {"POST": "propuestas.add_propuesta"}
 
     def post(self, request, *args, **kwargs):
-        empresa = self.get_empresa()
-        propuestas = Propuesta.objects.filter(empresa=empresa)
-        if not request.user.has_perm("propuestas.ver_todas_propuestas", empresa):
-            propuestas = propuestas.filter(vendedor=request.user)
+        propuestas = propuestas_visibles(request.user, self.get_empresa())
         propuesta = get_object_or_404(propuestas, pk=kwargs["propuesta_id"])
 
         entrada = EnvioEntradaSerializer(data=request.data)

@@ -1,6 +1,7 @@
 import json
 import tempfile
-
+from datetime import timedelta
+from django.utils import timezone
 from cryptography.fernet import Fernet
 from django.contrib.auth.models import Group
 from django.core.cache import cache
@@ -324,3 +325,52 @@ class TarifarioTests(BasePropuestas):
         self.assertIn("propuestas.change_servicio", self.client.get("/api/yo/").data["permisos_globales"])
         self.entrar("ana", "clave-ana-123")
         self.assertEqual(self.client.get("/api/yo/").data["permisos_globales"], [])
+
+@override_settings(CREDENCIALES_LLAVES=LLAVE, PROPUESTAS_NUMERO_INICIAL=268)
+class ResumenTests(BasePropuestas):
+    """Totales del mes actual y del anterior, para la página de Inicio del panel."""
+
+    URL = "/api/empresas/{}/propuestas/resumen/"
+
+    def crear_en(self, fecha, **cambios):
+        """Crea una propuesta y le cambia la fecha (creada_en se llena sola al crear)."""
+        r = self.crear(**cambios)
+        Propuesta.objects.filter(pk=r.data["id"]).update(creada_en=fecha)
+
+    def setUp(self):
+        super().setUp()
+        ahora = timezone.localtime()
+        inicio_mes = ahora.replace(day=1, hour=12, minute=0, second=0, microsecond=0)
+        self.este_mes = inicio_mes
+        self.mes_anterior = inicio_mes - timedelta(days=5)
+        self.hace_dos_meses = inicio_mes - timedelta(days=40)
+
+    def test_totales_por_mes(self):
+        self.entrar("ana", "clave-ana-123")
+        self.crear_en(self.este_mes)                                                        # 950.000
+        self.crear_en(self.este_mes, empresa_rut="11.111.111-1", empresa_razon_social="B")  # 950.000
+        self.crear_en(self.mes_anterior, empresa_rut="22.222.222-2", empresa_razon_social="C")
+        self.crear_en(self.hace_dos_meses, empresa_rut="33.333.333-3", empresa_razon_social="D")
+
+        datos = self.client.get(self.URL.format(self.mcli.pk)).data
+        self.assertEqual(datos["mes_actual"], {"cantidad": 2, "neto": 1900000})
+        self.assertEqual(datos["mes_anterior"], {"cantidad": 1, "neto": 950000})
+
+    def test_sin_propuestas_entrega_ceros(self):
+        self.entrar("ana", "clave-ana-123")
+        datos = self.client.get(self.URL.format(self.mcli.pk)).data
+        self.assertEqual(datos["mes_actual"], {"cantidad": 0, "neto": 0})
+        self.assertEqual(datos["mes_anterior"], {"cantidad": 0, "neto": 0})
+
+    def test_el_vendedor_solo_suma_las_suyas_y_la_jefatura_todas(self):
+        self.entrar("ana", "clave-ana-123")
+        self.crear_en(self.este_mes)
+        self.entrar("beto", "clave-beto-123")
+        self.crear_en(self.este_mes, empresa_rut="11.111.111-1", empresa_razon_social="B")
+
+        self.assertEqual(self.client.get(self.URL.format(self.mcli.pk)).data["mes_actual"]["cantidad"], 1)
+        self.entrar("jefa", "clave-jefa-123")
+        self.assertEqual(self.client.get(self.URL.format(self.mcli.pk)).data["mes_actual"]["cantidad"], 2)
+
+    def test_sin_sesion_no_hay_acceso(self):
+        self.assertEqual(self.client.get(self.URL.format(self.mcli.pk)).status_code, 401)
