@@ -1,4 +1,7 @@
-from datetime import datetime
+from datetime import datetime, timedelta
+
+from django.core import mail
+from django.core.management import call_command
 
 from django.test import override_settings
 from django.utils import timezone
@@ -156,3 +159,103 @@ class ForecastTests(BasePropuestas):
     def test_fecha_invalida(self):
         self.entrar("jefa", "clave-jefa-123")
         self.assertEqual(self.client.get(self.URL.format(self.mcli.pk) + "?desde=octubre").status_code, 400)
+
+@override_settings(CREDENCIALES_LLAVES=LLAVE, PROPUESTAS_NUMERO_INICIAL=268)
+class RecordatoriosYMetasTests(BasePropuestas):
+    """Próximo contacto, recordatorios por correo y metas mensuales."""
+
+    def url(self, *partes):
+        return "/".join([f"/api/empresas/{self.mcli.pk}/oportunidades", *map(str, partes)]) + "/"
+
+    def url_metas(self, mes=""):
+        return f"/api/empresas/{self.mcli.pk}/metas/" + (f"?mes={mes}" if mes else "")
+
+    def nueva(self, **cambios):
+        r = self.client.post(self.url(), contacto(**cambios), format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        return r.data
+
+    def test_agendar_al_registrar_y_al_anotar_en_la_bitacora(self):
+        self.entrar("ana", "clave-ana-123")
+        o = self.nueva(proximo_contacto="2026-12-01")
+        self.assertEqual(o["proximo_contacto"], "2026-12-01")
+        r = self.client.post(self.url(o["id"], "seguimientos"),
+                             {"medio": "llamada", "nota": "Pidió llamar la otra semana", "proximo_contacto": "2026-12-08"},
+                             format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(self.client.get(self.url(o["id"])).data["proximo_contacto"], "2026-12-08")
+
+    def test_patch_agenda_y_borra(self):
+        self.entrar("ana", "clave-ana-123")
+        o = self.nueva()
+        r = self.client.patch(self.url(o["id"]), {"proximo_contacto": "2026-12-03"}, format="json")
+        self.assertEqual(r.data["proximo_contacto"], "2026-12-03")
+        r = self.client.patch(self.url(o["id"]), {"proximo_contacto": None}, format="json")
+        self.assertIsNone(r.data["proximo_contacto"])
+
+    def test_filtro_por_contactar_trae_hoy_y_atrasados(self):
+        self.entrar("ana", "clave-ana-123")
+        hoy = timezone.localdate()
+        atrasada = self.nueva(rut="11111111-1", proximo_contacto=str(hoy - timedelta(days=3)))
+        de_hoy = self.nueva(rut="22222222-2", proximo_contacto=str(hoy))
+        self.nueva(rut="33333333-3", proximo_contacto=str(hoy + timedelta(days=2)))  # todavía no
+        self.nueva(rut="44444444-4")  # sin agendar
+        ids = [o["id"] for o in self.client.get(self.url() + "?por_contactar=true").data["results"]]
+        self.assertEqual(ids, [atrasada["id"], de_hoy["id"]])
+
+    def test_cerrar_borra_el_proximo_contacto(self):
+        self.entrar("ana", "clave-ana-123")
+        o = Oportunidad.objects.create(
+            empresa=self.mcli, cliente=Cliente.objects.create(rut="55555555-5", tipo_persona="natural", nombre="X"),
+            ejecutivo=self.ana, cotizado_en=timezone.now(), negociado_en=timezone.now(),
+            proximo_contacto=timezone.localdate(),
+        )
+        r = self.client.post(self.url(o.pk, "avanzar"), {"etapa": "cerrado"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIsNone(r.data["proximo_contacto"])
+
+    def test_correo_de_recordatorio_por_ejecutivo(self):
+        self.ana.email = "ana@mcli.cl"
+        self.ana.save()
+        self.entrar("ana", "clave-ana-123")
+        hoy = timezone.localdate()
+        self.nueva(rut="11111111-1", nombre="Atrasado SpA", proximo_contacto=str(hoy - timedelta(days=1)))
+        self.nueva(rut="22222222-2", nombre="Hoy Ltda", proximo_contacto=str(hoy))
+        self.nueva(rut="33333333-3", nombre="Mañana SpA", proximo_contacto=str(hoy + timedelta(days=1)))
+        call_command("enviar_recordatorios", verbosity=0)
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(correo.to, ["ana@mcli.cl"])
+        self.assertIn("1 atrasado", correo.subject)
+        self.assertIn("Hoy Ltda (HOY)", correo.body)
+        self.assertIn("Atrasado SpA (atrasado", correo.body)
+        self.assertNotIn("Mañana SpA", correo.body)
+
+    def test_jefatura_define_metas_y_ve_el_avance(self):
+        self.entrar("jefa", "clave-jefa-123")
+        mes = timezone.localdate().strftime("%Y-%m")
+        r = self.client.put(self.url_metas(), {"ejecutivo_id": self.ana.pk, "mes": mes, "cierres": 5}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.client.put(self.url_metas(), {"ejecutivo_id": self.ana.pk, "mes": mes, "cierres": 6}, format="json")
+        Oportunidad.objects.create(
+            empresa=self.mcli, cliente=Cliente.objects.create(rut="55555555-5", tipo_persona="natural", nombre="X"),
+            ejecutivo=self.ana, cerrado_en=timezone.now(),
+        )
+        datos = self.client.get(self.url_metas(mes)).data
+        self.assertTrue(datos["puede_editar"])
+        ana = next(f for f in datos["ejecutivos"] if f["ejecutivo_id"] == self.ana.pk)
+        self.assertEqual((ana["meta"], ana["cerrados"]), (6, 1))
+        self.assertIn(self.beto.pk, [f["ejecutivo_id"] for f in datos["ejecutivos"]])  # beto, sin meta aún
+
+    def test_ejecutivo_solo_ve_su_meta_y_no_la_edita(self):
+        self.entrar("ana", "clave-ana-123")
+        datos = self.client.get(self.url_metas()).data
+        self.assertFalse(datos["puede_editar"])
+        self.assertEqual([f["ejecutivo_id"] for f in datos["ejecutivos"]], [self.ana.pk])
+        r = self.client.put(self.url_metas(), {"ejecutivo_id": self.ana.pk, "mes": "2026-12", "cierres": 50}, format="json")
+        self.assertEqual(r.status_code, 403)
+
+    def test_meta_solo_para_ejecutivos_de_la_empresa(self):
+        self.entrar("jefa", "clave-jefa-123")
+        r = self.client.put(self.url_metas(), {"ejecutivo_id": self.raiz.pk, "mes": "2026-12", "cierres": 3}, format="json")
+        self.assertEqual(r.status_code, 400)

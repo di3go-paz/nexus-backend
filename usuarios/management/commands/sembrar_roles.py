@@ -14,6 +14,7 @@ ROLES = {
         "propuestas.view_servicio", "propuestas.add_servicio", "propuestas.change_servicio",
         "comercial.view_oportunidad", "comercial.add_oportunidad", "comercial.change_oportunidad",
         "comercial.ver_todas_oportunidades", "comercial.view_seguimiento", "comercial.add_seguimiento",
+        "comercial.definir_metas",
     ],
     "Jefatura comercial": [
         "clientes.view_cliente", "clientes.add_cliente", "clientes.change_cliente",
@@ -21,6 +22,7 @@ ROLES = {
         "propuestas.add_propuesta", "propuestas.view_propuesta", "propuestas.ver_todas_propuestas",
         "comercial.view_oportunidad", "comercial.add_oportunidad", "comercial.change_oportunidad",
         "comercial.ver_todas_oportunidades", "comercial.view_seguimiento", "comercial.add_seguimiento",
+        "comercial.definir_metas",
     ],
     "Ejecutivo comercial": [
         "clientes.view_cliente", "clientes.add_cliente", "clientes.change_cliente",

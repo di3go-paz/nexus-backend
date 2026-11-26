@@ -4,16 +4,18 @@ from rest_framework import serializers
 from clientes.models import Cliente
 from clientes.rut import normalizar_rut
 
-from .models import Oportunidad, Seguimiento
+from .models import MetaMensual, Oportunidad, Seguimiento
 
 
 class SeguimientoSerializer(serializers.ModelSerializer):
     usuario = serializers.StringRelatedField(read_only=True)
     medio_texto = serializers.CharField(source="get_medio_display", read_only=True)
+    # Opcional: al anotar el contacto se agenda el siguiente (null lo borra).
+    proximo_contacto = serializers.DateField(write_only=True, required=False, allow_null=True)
 
     class Meta:
         model = Seguimiento
-        fields = ["id", "fecha", "medio", "medio_texto", "nota", "usuario"]
+        fields = ["id", "fecha", "medio", "medio_texto", "nota", "usuario", "proximo_contacto"]
         read_only_fields = ["id"]
         extra_kwargs = {"fecha": {"required": False}}
 
@@ -35,7 +37,7 @@ class OportunidadSerializer(serializers.ModelSerializer):
         fields = [
             "id", "cliente_id", "cliente_nombre", "cliente_rut", "ejecutivo_id", "ejecutivo",
             "etapa", "etapa_texto", "contactado_en", "cotizado_en", "negociado_en", "cerrado_en",
-            "ultimo_contacto",
+            "ultimo_contacto", "proximo_contacto",
         ]
 
 
@@ -71,6 +73,7 @@ class NuevoContactoSerializer(serializers.Serializer):
     medio = serializers.ChoiceField(choices=Seguimiento.Medio.choices)
     nota = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
     fecha = serializers.DateTimeField(required=False)
+    proximo_contacto = serializers.DateField(required=False, allow_null=True)
 
     def validate_rut(self, valor):
         try:
@@ -81,3 +84,13 @@ class NuevoContactoSerializer(serializers.Serializer):
 
 class AvanzarSerializer(serializers.Serializer):
     etapa = serializers.ChoiceField(choices=[Oportunidad.Etapa.NEGOCIADO, Oportunidad.Etapa.CERRADO])
+
+
+class ProximoContactoSerializer(serializers.Serializer):
+    proximo_contacto = serializers.DateField(allow_null=True)
+
+
+class MetaEntradaSerializer(serializers.Serializer):
+    ejecutivo_id = serializers.IntegerField()
+    mes = serializers.RegexField(r"^\d{4}-\d{2}$", error_messages={"invalid": "Usa el formato AAAA-MM."})
+    cierres = serializers.IntegerField(min_value=0, max_value=1000)

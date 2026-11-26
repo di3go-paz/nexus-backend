@@ -18,6 +18,10 @@ class Oportunidad(models.Model):
     cotizado_en = models.DateTimeField("cotizado el", null=True, blank=True)
     negociado_en = models.DateTimeField("negociado el", null=True, blank=True)
     cerrado_en = models.DateTimeField("cerrado el", null=True, blank=True)
+    proximo_contacto = models.DateField(
+        "próximo contacto", null=True, blank=True,
+        help_text="Cuándo hay que volver a contactar al cliente. Se borra al cerrar.",
+    )
     creada_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -27,6 +31,7 @@ class Oportunidad(models.Model):
         indexes = [models.Index(fields=["empresa", "contactado_en"])]
         permissions = [
             ("ver_todas_oportunidades", "Puede ver las oportunidades y el forecast de todos los ejecutivos"),
+            ("definir_metas", "Puede definir las metas mensuales de los ejecutivos"),
         ]
 
     def __str__(self):
@@ -74,3 +79,25 @@ class Seguimiento(models.Model):
 
     def __str__(self):
         return f"{self.get_medio_display()} · {self.fecha:%d-%m-%Y}"
+
+
+class MetaMensual(models.Model):
+    """Cuántos clientes nuevos (oportunidades cerradas) se espera que consiga un ejecutivo en un mes."""
+
+    empresa = models.ForeignKey("clientes.Empresa", on_delete=models.PROTECT, related_name="metas")
+    ejecutivo = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="metas")
+    mes = models.DateField("mes", help_text="Siempre el día 1 del mes.")
+    cierres = models.PositiveIntegerField("clientes nuevos")
+    definida_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "meta mensual"
+        verbose_name_plural = "metas mensuales"
+        ordering = ["-mes"]
+        constraints = [
+            models.UniqueConstraint(fields=["empresa", "ejecutivo", "mes"], name="uniq_meta_ejecutivo_mes"),
+        ]
+
+    def __str__(self):
+        return f"{self.ejecutivo} · {self.mes:%m-%Y} · {self.cierres}"

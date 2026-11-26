@@ -190,6 +190,9 @@ EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_TIMEOUT = 20
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Mi Contabilidad en Línea <ventas@mcli.cl>")
+
+# Dirección del panel web, para los enlaces en los correos de recordatorio
+PANEL_URL = os.environ.get("PANEL_URL", "https://panel.nexuscapitalhumano.cl")
 EMAIL_BACKEND = (
     "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
     else "django.core.mail.backends.console.EmailBackend"

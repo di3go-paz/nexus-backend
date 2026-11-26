@@ -33,6 +33,7 @@ urlpatterns = [
     path("empresas/<int:empresa_id>/oportunidades/<int:oportunidad_id>/avanzar/", comercial_api.AvanzarOportunidad.as_view(), name="avanzar_oportunidad"),
     path("empresas/<int:empresa_id>/oportunidades/<int:oportunidad_id>/seguimientos/", comercial_api.SeguimientosLista.as_view(), name="seguimientos"),
     path("empresas/<int:empresa_id>/forecast/", comercial_api.Forecast.as_view(), name="forecast"),
+    path("empresas/<int:empresa_id>/metas/", comercial_api.Metas.as_view(), name="metas"),
     path("roles/", usuarios_api.RolesLista.as_view(), name="roles"),
     path("empresas/<int:empresa_id>/usuarios/", usuarios_api.UsuariosLista.as_view(), name="usuarios"),
     path("empresas/<int:empresa_id>/usuarios/<int:usuario_id>/", usuarios_api.UsuarioDetalle.as_view(), name="usuario"),
