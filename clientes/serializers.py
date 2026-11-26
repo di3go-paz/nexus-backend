@@ -20,14 +20,36 @@ class ClienteEnEmpresaSerializer(serializers.ModelSerializer):
     telefono = serializers.CharField(source="cliente.telefono", max_length=20, required=False, allow_blank=True)
     correo = serializers.EmailField(source="cliente.correo", required=False, allow_blank=True)
     ejecutivo = serializers.StringRelatedField(read_only=True)
+    # Ficha (FIBC)
+    nombre_fantasia = serializers.CharField(source="cliente.nombre_fantasia", max_length=200, required=False, allow_blank=True)
+    direccion = serializers.CharField(source="cliente.direccion", max_length=200, required=False, allow_blank=True)
+    sector = serializers.CharField(source="cliente.sector", max_length=100, required=False, allow_blank=True)
+    comuna = serializers.CharField(source="cliente.comuna", max_length=100, required=False, allow_blank=True)
+    ciudad = serializers.CharField(source="cliente.ciudad", max_length=100, required=False, allow_blank=True)
+    pais = serializers.CharField(source="cliente.pais", max_length=60, required=False, allow_blank=True)
+    sitio_web = serializers.CharField(source="cliente.sitio_web", max_length=200, required=False, allow_blank=True)
+    descripcion_negocio = serializers.CharField(source="cliente.descripcion_negocio", required=False, allow_blank=True)
+    numero_cliente = serializers.CharField(max_length=20, required=False, allow_blank=True, allow_null=True)
 
     class Meta:
         model = EmpresaCliente
         fields = [
             "cliente_id", "rut", "tipo_persona", "nombre", "telefono", "correo",
             "estado", "ejecutivo", "fecha_alta",
+            "numero_cliente", "tipo_cliente", "captado_por", "observaciones",
+            "nombre_fantasia", "direccion", "sector", "comuna", "ciudad", "pais", "sitio_web", "descripcion_negocio",
         ]
         read_only_fields = ["fecha_alta"]
+
+    def validate_numero_cliente(self, valor):
+        valor = (valor or "").strip() or None  # vacío = sin número (NULL no choca con el índice único)
+        if valor:
+            repetido = EmpresaCliente.objects.filter(empresa=self.context["empresa"], numero_cliente=valor)
+            if self.instance:
+                repetido = repetido.exclude(pk=self.instance.pk)
+            if repetido.exists():
+                raise serializers.ValidationError("Ese N° de cliente ya lo tiene otro cliente.")
+        return valor
 
     def validate_rut(self, valor):
         try:

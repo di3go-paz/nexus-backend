@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework_simplejwt.views import TokenBlacklistView, TokenRefreshView
 from comercial import api as comercial_api
 from clientes import api as clientes_api
+from clientes import ficha
 from propuestas import api as propuestas_api
 from usuarios import api as usuarios_api
 
@@ -18,6 +19,16 @@ urlpatterns = [
         clientes_api.ClienteDetalle.as_view(),
         name="cliente",
     ),
+    path("empresas/<int:empresa_id>/clientes/<int:cliente_id>/ficha/", ficha.Ficha.as_view(), name="ficha"),
+    path("empresas/<int:empresa_id>/clientes/<int:cliente_id>/notas/", ficha.NotasLista.as_view(), name="notas_cliente"),
+    path("empresas/<int:empresa_id>/clientes/<int:cliente_id>/giros/", ficha.GirosLista.as_view(), name="giros_cliente"),
+    path("empresas/<int:empresa_id>/clientes/<int:cliente_id>/giros/<int:item_id>/", ficha.GiroDetalle.as_view(), name="giros_cliente_detalle"),
+    path("empresas/<int:empresa_id>/clientes/<int:cliente_id>/contactos/", ficha.ContactosLista.as_view(), name="contactos_cliente"),
+    path("empresas/<int:empresa_id>/clientes/<int:cliente_id>/contactos/<int:item_id>/", ficha.ContactoDetalle.as_view(), name="contactos_cliente_detalle"),
+    path("empresas/<int:empresa_id>/clientes/<int:cliente_id>/socios/", ficha.SociosLista.as_view(), name="socios_cliente"),
+    path("empresas/<int:empresa_id>/clientes/<int:cliente_id>/socios/<int:item_id>/", ficha.SocioDetalle.as_view(), name="socios_cliente_detalle"),
+    path("empresas/<int:empresa_id>/clientes/<int:cliente_id>/ventas/", ficha.VentasLista.as_view(), name="ventas_cliente"),
+    path("empresas/<int:empresa_id>/clientes/<int:cliente_id>/ventas/<int:item_id>/", ficha.VentaDetalle.as_view(), name="ventas_cliente_detalle"),
     path("servicios/", propuestas_api.ServiciosLista.as_view(), name="servicios"),
     path("tarifario/", propuestas_api.TarifarioLista.as_view(), name="tarifario"),
     path("tarifario/<int:codigo>/", propuestas_api.TarifarioDetalle.as_view(), name="tarifario_detalle"),

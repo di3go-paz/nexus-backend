@@ -270,3 +270,93 @@ class UsuariosAPITests(BaseAPITest):
         r = self.client.patch(self.url(f"{self.dani.pk}/"), {"nombre": "Daniela"}, format="json")
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data["nombre"], "Daniela")
+
+
+class FichaClienteTests(BaseAPITest):
+    """Ficha completa: datos FIBC, giros, contactos, socios, ventas y bitácora."""
+
+    def url(self, resto="", cliente=None, empresa=None):
+        cliente = cliente or self.juan
+        empresa = empresa or self.empresa_a
+        return f"/api/empresas/{empresa.pk}/clientes/{cliente.pk}/{resto}"
+
+    def test_datos_fibc_y_numero_de_cliente(self):
+        self.login("ana", "clave-ana-123")
+        r = self.client.patch(self.url(), {"numero_cliente": "2/100", "comuna": "Copiapó",
+                                           "nombre_fantasia": "AtacamaRiskZero"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data["numero_cliente"], r.data["comuna"]), ("2/100", "Copiapó"))
+        lista = self.client.get(f"/api/empresas/{self.empresa_a.pk}/clientes/?q=2/100").data["results"]
+        self.assertEqual([c["cliente_id"] for c in lista], [self.juan.pk])
+
+    def test_numero_de_cliente_no_se_repite_en_la_empresa(self):
+        otro = Cliente.objects.create(rut="22222222-2", tipo_persona="natural", nombre="Otro")
+        EmpresaCliente.objects.create(empresa=self.empresa_a, cliente=otro, numero_cliente="7")
+        self.login("ana", "clave-ana-123")
+        r = self.client.patch(self.url(), {"numero_cliente": "7"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        r = self.client.patch(self.url(), {"numero_cliente": ""}, format="json")  # vacío no choca
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIsNone(r.data["numero_cliente"])
+
+    def test_giros_con_un_solo_principal(self):
+        self.login("ana", "clave-ana-123")
+        a = self.client.post(self.url("giros/"), {"codigo_sii": "620200", "descripcion": "Consultoría informática",
+                                                  "principal": True}, format="json")
+        self.assertEqual(a.status_code, 201, a.data)
+        self.client.post(self.url("giros/"), {"codigo_sii": "631100", "descripcion": "Procesamiento de datos",
+                                              "principal": True}, format="json")
+        giros = self.client.get(self.url("giros/")).data
+        self.assertEqual([g["principal"] for g in giros], [True, False])
+        self.assertEqual(giros[0]["codigo_sii"], "631100")
+        r = self.client.post(self.url("giros/"), {"codigo_sii": "abc", "descripcion": "x"}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_contactos_socios_y_ventas(self):
+        self.login("ana", "clave-ana-123")
+        r = self.client.post(self.url("contactos/"), {"tipo": "representante", "nombre": "Claudia Villalobos",
+                                                      "rut": "12.444.740-2", "fecha_nacimiento": "1973-10-25"},
+                             format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["rut"], "12444740-2")
+        r = self.client.post(self.url("contactos/"), {"tipo": "comercial", "nombre": "X", "rut": "12.444.740-3"},
+                             format="json")
+        self.assertEqual(r.status_code, 400)  # dígito verificador malo
+        r = self.client.post(self.url("socios/"), {"nombre": "Luis Ramírez", "porcentaje": "150"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        r = self.client.post(self.url("socios/"), {"nombre": "Luis Ramírez", "porcentaje": "50", "rol": "gestor"},
+                             format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(self.client.post(self.url("ventas/"), {"anio": 2025, "monto_miles": 85000},
+                                          format="json").status_code, 201)
+        r = self.client.post(self.url("ventas/"), {"anio": 2025, "monto_miles": 1}, format="json")
+        self.assertEqual(r.status_code, 400)
+        ficha = self.client.get(self.url("ficha/")).data
+        self.assertEqual((len(ficha["contactos"]), len(ficha["socios"]), len(ficha["ventas"])), (1, 1, 1))
+        self.assertTrue(ficha["puede_editar"])
+        self.assertNotIn("credenciales", ficha)  # el ejecutivo no ve qué claves hay
+
+    def test_editar_y_borrar_un_contacto(self):
+        self.login("ana", "clave-ana-123")
+        c = self.client.post(self.url("contactos/"), {"tipo": "finanzas", "nombre": "Ana"}, format="json").data
+        r = self.client.patch(self.url(f"contactos/{c['id']}/"), {"cargo": "Contadora"}, format="json")
+        self.assertEqual(r.data["cargo"], "Contadora")
+        self.assertEqual(self.client.delete(self.url(f"contactos/{c['id']}/")).status_code, 204)
+
+    def test_analista_ve_la_ficha_anota_y_ve_las_claves_guardadas(self):
+        self.login("beto", "clave-beto-123")
+        self.assertEqual(self.client.get(self.url("ficha/")).status_code, 200)
+        r = self.client.post(self.url("notas/"), {"texto": "Revisé la carpeta tributaria."}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertIn("credenciales", self.client.get(self.url("ficha/")).data)  # el analista sí
+
+    def test_cliente_de_otra_empresa_no_se_ve(self):
+        self.login("ana", "clave-ana-123")
+        self.assertEqual(self.client.get(self.url("ficha/", cliente=self.maria)).status_code, 404)
+        self.assertEqual(self.client.post(self.url("giros/", cliente=self.maria),
+                                          {"descripcion": "x"}, format="json").status_code, 404)
+
+    def test_ejecutivo_sin_permiso_de_otra_empresa(self):
+        self.login("ana", "clave-ana-123")
+        r = self.client.get(self.url("ficha/", cliente=self.maria, empresa=self.empresa_b))
+        self.assertEqual(r.status_code, 403)

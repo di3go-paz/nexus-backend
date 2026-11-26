@@ -44,7 +44,10 @@ class ClientesLista(EnEmpresaMixin, generics.ListCreateAPIView):
         texto = self.request.query_params.get("q", "").strip()
         if texto:
             sin_formato = texto.replace(".", "")
-            consulta = consulta.filter(Q(cliente__nombre__icontains=texto) | Q(cliente__rut__icontains=sin_formato))
+            consulta = consulta.filter(
+                Q(cliente__nombre__icontains=texto) | Q(cliente__rut__icontains=sin_formato)
+                | Q(cliente__nombre_fantasia__icontains=texto) | Q(numero_cliente=texto)
+            )
         estado = self.request.query_params.get("estado")
         if estado:
             consulta = consulta.filter(estado=estado)

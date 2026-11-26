@@ -17,7 +17,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from clientes.models import Cliente, Empresa, EmpresaCliente
+from clientes.models import Cliente, Contacto, Empresa, EmpresaCliente, Giro, Socio, VentaAnual
 from comercial.models import MetaMensual, Oportunidad, Seguimiento
 from propuestas.models import Propuesta, PropuestaServicio, Servicio
 from usuarios.models import AsignacionRol, Usuario
@@ -88,7 +88,8 @@ class Command(BaseCommand):
             rut="76.086.428-5", razon_social="Mi Contabilidad en Línea SpA", nombre_fantasia="Mi Contabilidad en Línea",
         )
         if Oportunidad.objects.filter(empresa=empresa, ejecutivo__username="jvega").exists():
-            self.stdout.write("Los datos de prueba ya estaban cargados. Nada que hacer.")
+            n = self.completar_fichas(empresa, azar)
+            self.stdout.write(f"Los datos de prueba ya estaban cargados. Fichas completadas ahora: {n}.")
             return
 
         # --- Equipo
@@ -217,6 +218,7 @@ class Command(BaseCommand):
                 )
             mes = (mes - timedelta(days=1)).replace(day=1)
 
+        self.completar_fichas(empresa, azar)
         self.stdout.write(self.style.SUCCESS(
             f"Listo en «{empresa}»: {conteo['oportunidades']} oportunidades, {conteo['propuestas']} propuestas, "
             f"{conteo['cerradas']} cerradas, metas de 3 meses."
@@ -224,3 +226,46 @@ class Command(BaseCommand):
         self.stdout.write(
             f"Usuarios (clave: {CLAVE}): mvaldes (jefatura), jvega, rsoto, cmunoz (vendedores), pcortes (analista)."
         )
+
+    def completar_fichas(self, empresa, azar):
+        """Datos de ficha FIBC para los clientes de prueba que aún no tienen giros."""
+        giros = [("620200", "Actividades de consultoría informática"), ("692000", "Actividades de contabilidad"),
+                 ("493200", "Transporte de carga por carretera"), ("410010", "Construcción de edificios"),
+                 ("471100", "Venta al por menor en comercios no especializados"), ("011110", "Cultivo de trigo"),
+                 ("681011", "Alquiler de bienes inmuebles amoblados")]
+        comunas = ["La Serena", "Coquimbo", "Ovalle", "Vicuña", "Copiapó", "Andacollo"]
+        completadas = 0
+        relaciones = (EmpresaCliente.objects.filter(empresa=empresa, ejecutivo__username__in=["jvega", "rsoto", "cmunoz"])
+                      .select_related("cliente").order_by("cliente__rut"))
+        for n, rel in enumerate(relaciones, start=1):
+            c = rel.cliente
+            if c.giros.exists():
+                continue
+            comuna = azar.choice(comunas)
+            c.direccion = f"{azar.choice(['Av. del Mar', 'Balmaceda', 'Prat', 'Cordovez', 'Los Carrera'])} {azar.randint(100, 3999)}"
+            c.comuna, c.ciudad, c.pais = comuna, comuna, "Chile"
+            c.nombre_fantasia = c.nombre.split(" ")[0] + " " + c.nombre.split(" ")[1]
+            c.descripcion_negocio = "Empresa familiar de la región, con ventas principalmente a otras empresas."
+            c.save()
+            if rel.estado == EmpresaCliente.Estado.ACTIVO and not rel.numero_cliente:
+                rel.numero_cliente = str(n)
+                rel.captado_por = rel.ejecutivo.get_full_name() if rel.ejecutivo else ""
+                rel.save(update_fields=["numero_cliente", "captado_por"])
+            for j, (codigo, texto) in enumerate(azar.sample(giros, azar.randint(1, 3))):
+                Giro.objects.create(cliente=c, codigo_sii=codigo, descripcion=texto, principal=j == 0)
+            representante = azar.choice(PERSONAS)
+            Contacto.objects.create(cliente=c, tipo="representante", nombre=representante, cargo="Representante legal",
+                                    rut=rut_con_dv(9_000_000 + n * 97), celular=c.telefono, correo=c.correo)
+            if azar.random() < 0.5:
+                Contacto.objects.create(cliente=c, tipo="finanzas", nombre=azar.choice(PERSONAS), cargo="Contador(a)",
+                                        correo=f"finanzas{n}@ejemplo.cl")
+            socio2 = azar.choice([p for p in PERSONAS if p != representante])
+            Socio.objects.create(cliente=c, rut=rut_con_dv(9_000_000 + n * 97), nombre=representante,
+                                 porcentaje=60, rol="gestor")
+            Socio.objects.create(cliente=c, rut=rut_con_dv(10_000_000 + n * 89), nombre=socio2,
+                                 porcentaje=40, rol="propietario")
+            base = azar.randint(40, 900) * 1000
+            for k, anio in enumerate(range(hoy_anio := timezone.localdate().year - 3, hoy_anio + 3)):
+                VentaAnual.objects.create(cliente=c, anio=anio, monto_miles=int(base * (1 + 0.08 * k)))
+            completadas += 1
+        return completadas
