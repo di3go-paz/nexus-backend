@@ -4,7 +4,7 @@ from django.core.management import call_command
 from rest_framework.test import APITestCase
 
 from clientes.models import Cliente, Empresa, EmpresaCliente
-from usuarios.models import Usuario
+from usuarios.models import AsignacionRol, Usuario
 from usuarios.servicios import otorgar_rol
 
 
@@ -157,3 +157,116 @@ class ClientesAPITests(BaseAPITest):
         self.login("raiz", "clave-raiz-123")
         r = self.client.get(self.url_clientes(self.empresa_a, self.maria))
         self.assertEqual(r.status_code, 404)
+
+
+class UsuariosAPITests(BaseAPITest):
+    """Administración de usuarios y roles desde el panel."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.rol_admin = Group.objects.get(name="Administrador")
+        cls.rol_ejecutivo = Group.objects.get(name="Ejecutivo comercial")
+        cls.jefa = Usuario.objects.create_user("carla", password="clave-carla-123")
+        otorgar_rol(admin=cls.raiz, usuario=cls.jefa, rol=cls.rol_admin, empresa=cls.empresa_a)
+        # Dani trabaja en A y en B: Carla (admin solo de A) no puede editar sus datos.
+        cls.dani = Usuario.objects.create_user("dani", password="clave-dani-123")
+        otorgar_rol(admin=cls.raiz, usuario=cls.dani, rol=cls.rol_ejecutivo, empresa=cls.empresa_a)
+        otorgar_rol(admin=cls.raiz, usuario=cls.dani, rol=cls.rol_ejecutivo, empresa=cls.empresa_b)
+
+    def url(self, resto=""):
+        return f"/api/empresas/{self.empresa_a.pk}/usuarios/{resto}"
+
+    def test_ejecutivo_no_administra_usuarios(self):
+        self.login("ana", "clave-ana-123")
+        self.assertEqual(self.client.get(self.url()).status_code, 403)
+
+    def test_admin_lista_solo_usuarios_con_rol_en_la_empresa(self):
+        self.login("carla", "clave-carla-123")
+        nombres = [u["usuario"] for u in self.client.get(self.url()).data["results"]]
+        self.assertEqual(sorted(nombres), ["ana", "beto", "carla", "dani"])
+        roles_dani = next(u for u in self.client.get(self.url()).data["results"] if u["usuario"] == "dani")["roles"]
+        self.assertEqual(len(roles_dani), 1)  # solo el de esta empresa
+
+    def test_admin_de_otra_empresa_no_entra(self):
+        self.login("carla", "clave-carla-123")
+        r = self.client.get(f"/api/empresas/{self.empresa_b.pk}/usuarios/")
+        self.assertEqual(r.status_code, 403)
+
+    def test_crear_usuario_con_rol(self):
+        self.login("carla", "clave-carla-123")
+        r = self.client.post(self.url(), {
+            "usuario": "eva", "nombre": "Eva", "apellido": "Rojas", "correo": "eva@mcli.cl",
+            "clave": "una-clave-larga-2026", "rol_id": self.rol_ejecutivo.pk,
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["roles"][0]["rol"], "Ejecutivo comercial")
+        self.login("eva", "una-clave-larga-2026")
+
+    def test_crear_usuario_rechaza_clave_debil_y_nombre_repetido(self):
+        self.login("carla", "clave-carla-123")
+        r = self.client.post(self.url(), {"usuario": "ANA", "nombre": "X", "clave": "123",
+                                          "rol_id": self.rol_ejecutivo.pk}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("usuario", r.data)
+        self.assertEqual(Usuario.objects.filter(username__iexact="ana").count(), 1)
+
+    def test_desactivar_usuario_de_la_empresa(self):
+        self.login("carla", "clave-carla-123")
+        r = self.client.patch(self.url(f"{self.ejecutivo.pk}/"), {"activo": False}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.ejecutivo.refresh_from_db()
+        self.assertFalse(self.ejecutivo.is_active)
+
+    def test_admin_de_una_empresa_no_edita_a_quien_trabaja_en_otras(self):
+        self.login("carla", "clave-carla-123")
+        r = self.client.patch(self.url(f"{self.dani.pk}/"), {"activo": False}, format="json")
+        self.assertEqual(r.status_code, 403)
+        r = self.client.post(self.url(f"{self.dani.pk}/clave/"), {"clave": "otra-clave-larga-2026"}, format="json")
+        self.assertEqual(r.status_code, 403)
+
+    def test_no_puede_desactivarse_a_si_mismo(self):
+        self.login("carla", "clave-carla-123")
+        r = self.client.patch(self.url(f"{self.jefa.pk}/"), {"activo": False}, format="json")
+        self.assertEqual(r.status_code, 403)
+
+    def test_cambiar_clave(self):
+        self.login("carla", "clave-carla-123")
+        r = self.client.post(self.url(f"{self.ejecutivo.pk}/clave/"), {"clave": "nueva-clave-ana-2026"}, format="json")
+        self.assertEqual(r.status_code, 204)
+        self.client.credentials()
+        self.login("ana", "nueva-clave-ana-2026")
+
+    def test_otorgar_y_revocar_rol(self):
+        self.login("carla", "clave-carla-123")
+        r = self.client.post(self.url(f"{self.analista.pk}/roles/"), {"rol_id": self.rol_ejecutivo.pk}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        r = self.client.post(f"/api/empresas/{self.empresa_a.pk}/asignaciones/{r.data['id']}/revocar/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertFalse(r.data["vigente"])
+        historial = self.client.get(self.url(f"{self.analista.pk}/")).data["historial"]
+        self.assertEqual(len(historial), 2)  # el de analista (vigente) y el revocado
+
+    def test_admin_de_empresa_no_otorga_roles_globales(self):
+        self.login("carla", "clave-carla-123")
+        r = self.client.post(self.url(f"{self.analista.pk}/roles/"),
+                             {"rol_id": self.rol_admin.pk, "global": True}, format="json")
+        self.assertEqual(r.status_code, 403)
+
+    def test_no_revoca_sus_propios_roles(self):
+        self.login("carla", "clave-carla-123")
+        propia = AsignacionRol.objects.get(usuario=self.jefa)
+        r = self.client.post(f"/api/empresas/{self.empresa_a.pk}/asignaciones/{propia.pk}/revocar/")
+        self.assertEqual(r.status_code, 403)
+
+    def test_no_revoca_asignaciones_de_otra_empresa(self):
+        self.login("carla", "clave-carla-123")
+        ajena = AsignacionRol.objects.get(usuario=self.dani, empresa=self.empresa_b)
+        r = self.client.post(f"/api/empresas/{self.empresa_a.pk}/asignaciones/{ajena.pk}/revocar/")
+        self.assertEqual(r.status_code, 404)
+
+    def test_superusuario_edita_a_cualquiera(self):
+        self.login("raiz", "clave-raiz-123")
+        r = self.client.patch(self.url(f"{self.dani.pk}/"), {"nombre": "Daniela"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["nombre"], "Daniela")
