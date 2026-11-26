@@ -1,10 +1,18 @@
+from rest_framework import status
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from clientes.models import Empresa
+from usuarios import bloqueo
 from usuarios.models import AsignacionRol
+
+MENSAJE_FALLO = (
+    "Usuario o clave incorrectos. Después de varios intentos fallidos la cuenta "
+    "se bloquea por unos minutos."
+)
 
 
 class IniciarSesion(TokenObtainPairView):
@@ -12,6 +20,25 @@ class IniciarSesion(TokenObtainPairView):
 
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
+
+    def post(self, request, *args, **kwargs):
+        """Además del límite por minuto, bloquea la cuenta tras varios fallos seguidos.
+
+        Una cuenta bloqueada responde igual que una clave incorrecta (aunque la clave
+        sea la correcta), para no revelar qué usuarios existen ni cuándo se desbloquean.
+        """
+        usuario = bloqueo.buscar(request.data.get("username", ""))
+        if bloqueo.esta_bloqueado(usuario):
+            return Response({"detail": MENSAJE_FALLO}, status=status.HTTP_401_UNAUTHORIZED)
+        try:
+            respuesta = super().post(request, *args, **kwargs)
+        except AuthenticationFailed:
+            # simplejwt avisa la clave incorrecta lanzando la excepción, no con una respuesta 401
+            bloqueo.registrar_fallo(usuario)
+            return Response({"detail": MENSAJE_FALLO}, status=status.HTTP_401_UNAUTHORIZED)
+        if respuesta.status_code == 200 and usuario is not None:
+            bloqueo.registrar_exito(usuario)
+        return respuesta
 
 
 class Yo(APIView):

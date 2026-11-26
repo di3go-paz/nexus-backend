@@ -49,6 +49,7 @@ urlpatterns = [
     path("empresas/<int:empresa_id>/usuarios/", usuarios_api.UsuariosLista.as_view(), name="usuarios"),
     path("empresas/<int:empresa_id>/usuarios/<int:usuario_id>/", usuarios_api.UsuarioDetalle.as_view(), name="usuario"),
     path("empresas/<int:empresa_id>/usuarios/<int:usuario_id>/clave/", usuarios_api.CambiarClave.as_view(), name="usuario_clave"),
+    path("empresas/<int:empresa_id>/usuarios/<int:usuario_id>/desbloquear/", usuarios_api.Desbloquear.as_view(), name="usuario_desbloquear"),
     path("empresas/<int:empresa_id>/usuarios/<int:usuario_id>/roles/", usuarios_api.OtorgarRol.as_view(), name="usuario_roles"),
     path("empresas/<int:empresa_id>/asignaciones/<int:asignacion_id>/revocar/", usuarios_api.RevocarRol.as_view(), name="revocar_rol"),
 ]

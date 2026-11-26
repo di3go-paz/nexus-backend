@@ -12,7 +12,7 @@ class UsuarioAdmin(UserAdmin):
     fieldsets = [
         (None, {"fields": ["username", "password"]}),
         ("Información personal", {"fields": ["first_name", "last_name", "email"]}),
-        ("Estado", {"fields": ["is_active", "is_staff", "is_superuser"]}),
+        ("Estado", {"fields": ["is_active", "is_staff", "is_superuser", "intentos_fallidos", "bloqueado_hasta"]}),
         ("Fechas importantes", {"fields": ["last_login", "date_joined"]}),
     ]
     list_filter = ["is_staff", "is_superuser", "is_active"]

@@ -1,3 +1,6 @@
+from datetime import timedelta
+
+from django.utils import timezone
 from django.contrib.auth.models import Group
 from django.core.cache import cache
 from django.core.management import call_command
@@ -360,3 +363,46 @@ class FichaClienteTests(BaseAPITest):
         self.login("ana", "clave-ana-123")
         r = self.client.get(self.url("ficha/", cliente=self.maria, empresa=self.empresa_b))
         self.assertEqual(r.status_code, 403)
+
+
+class BloqueoPorIntentosTests(BaseAPITest):
+    def intentar(self, clave, usuario="ana"):
+        return self.client.post("/api/auth/token/", {"username": usuario, "password": clave})
+
+    def test_cinco_fallos_bloquean_aunque_despues_la_clave_sea_correcta(self):
+        for _ in range(5):
+            self.assertEqual(self.intentar("mala").status_code, 401)
+        cache.clear()  # que no salte el límite por minuto: aquí se prueba el bloqueo
+        r = self.intentar("clave-ana-123")
+        self.assertEqual(r.status_code, 401)
+        self.assertIn("bloquea", r.data["detail"])
+        self.ejecutivo.refresh_from_db()
+        self.assertTrue(self.ejecutivo.bloqueado)
+
+    def test_el_bloqueo_vence(self):
+        Usuario.objects.filter(pk=self.ejecutivo.pk).update(
+            bloqueado_hasta=timezone.now() - timedelta(minutes=1)
+        )
+        self.assertEqual(self.intentar("clave-ana-123").status_code, 200)
+
+    def test_un_ingreso_correcto_reinicia_el_conteo(self):
+        for _ in range(4):
+            self.intentar("mala")
+        self.assertEqual(self.intentar("clave-ana-123").status_code, 200)
+        self.ejecutivo.refresh_from_db()
+        self.assertEqual(self.ejecutivo.intentos_fallidos, 0)
+
+    def test_usuario_inexistente_responde_igual(self):
+        r = self.intentar("mala", usuario="no-existe")
+        self.assertEqual(r.status_code, 401)
+        self.assertEqual(r.data["detail"], self.intentar("mala").data["detail"])
+
+    def test_admin_ve_el_bloqueo_y_desbloquea(self):
+        Usuario.objects.filter(pk=self.ejecutivo.pk).update(bloqueado_hasta=timezone.now() + timedelta(minutes=10))
+        self.login("raiz", "clave-raiz-123")
+        url = f"/api/empresas/{self.empresa_a.pk}/usuarios/{self.ejecutivo.pk}/"
+        self.assertIsNotNone(self.client.get(url).data["bloqueado_hasta"])
+        self.assertEqual(self.client.post(url + "desbloquear/").status_code, 204)
+        self.assertIsNone(self.client.get(url).data["bloqueado_hasta"])
+        self.client.credentials()
+        self.login("ana", "clave-ana-123")

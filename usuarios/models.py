@@ -7,6 +7,10 @@ from django.db.models import Q
 class Usuario(AbstractUser):
     """Usuario del sistema."""
 
+    # Bloqueo por intentos fallidos (ver usuarios/bloqueo.py)
+    intentos_fallidos = models.PositiveSmallIntegerField("intentos fallidos seguidos", default=0)
+    bloqueado_hasta = models.DateTimeField("bloqueado hasta", null=True, blank=True)
+
     class Meta:
         permissions = [
             ("administrar_roles", "Puede otorgar y revocar roles"),
@@ -15,6 +19,11 @@ class Usuario(AbstractUser):
     def __str__(self):
         nombre = self.get_full_name()
         return f"{nombre} ({self.username})" if nombre else self.username
+
+    @property
+    def bloqueado(self):
+        from django.utils import timezone
+        return self.bloqueado_hasta is not None and self.bloqueado_hasta > timezone.now()
 
 
 class AsignacionRolQuerySet(models.QuerySet):

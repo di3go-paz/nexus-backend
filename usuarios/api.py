@@ -75,6 +75,7 @@ class UsuarioSerializer(serializers.ModelSerializer):
     activo = serializers.BooleanField(source="is_active", required=False)
     es_superusuario = serializers.BooleanField(source="is_superuser", read_only=True)
     ultimo_ingreso = serializers.DateTimeField(source="last_login", read_only=True)
+    bloqueado_hasta = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
     editable = serializers.SerializerMethodField()
 
@@ -82,8 +83,11 @@ class UsuarioSerializer(serializers.ModelSerializer):
         model = Usuario
         fields = [
             "id", "usuario", "nombre", "apellido", "correo", "activo",
-            "es_superusuario", "ultimo_ingreso", "roles", "editable",
+            "es_superusuario", "ultimo_ingreso", "bloqueado_hasta", "roles", "editable",
         ]
+
+    def get_bloqueado_hasta(self, obj):
+        return obj.bloqueado_hasta if obj.bloqueado else None
 
     def get_roles(self, obj):
         # Viene precargado con las asignaciones vigentes de esta empresa y las globales.
@@ -234,6 +238,18 @@ class CambiarClave(EnEmpresaUsuariosMixin, APIView):
             raise ValidationError({"clave": error.messages})
         usuario.set_password(clave)
         usuario.save(update_fields=["password"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class Desbloquear(EnEmpresaUsuariosMixin, APIView):
+    """POST: quita el bloqueo por intentos fallidos antes de que venza."""
+
+    def post(self, request, empresa_id, usuario_id):
+        from .bloqueo import desbloquear
+        usuario = get_object_or_404(Usuario, pk=usuario_id)
+        if not puede_editar_usuario(request.user, usuario, self.get_empresa()):
+            raise PermissionDenied("No puedes desbloquear a este usuario.")
+        desbloquear(usuario)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
